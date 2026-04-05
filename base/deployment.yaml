@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postfix
+spec:
+  replicas: 1
+  template:
+    spec:
+      initContainers:
+        - name: config
+          image: ghcr.io/larsks/postfix-outbound
+          volumeMounts:
+            - name: postfix-config
+              mountPath: /config-in
+            - name: postfix-run
+              mountPath: /config-out
+          command:
+            - /bin/sh
+            - -c
+            - |
+              cp /etc/postfix/* /config-out
+              cp /conifg-in/* /config-out
+      containers:
+        - name: postfix
+          image: ghcr.io/larsks/postfix-outbound
+          ports:
+            - containerPort: 25
+              name: smtp
+            - containerPort: 587
+              name: submission
+            - containerPort: 456
+              name: smtps
+          volumeMounts:
+            - name: postfix-data
+              mountPath: /var/lib/postfix
+            - name: postfix-spool
+              mountPath: /var/spool/postfix
+            - name: postfix-run
+              mountPath: /etc/postfix
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "100m"
+            limits:
+              memory: "128Mi"
+              cpu: "250m"
+      volumes:
+        - name: postfix-data
+          emptyDir: {}
+        - name: postfix-spool
+          emptyDir: {}
+        - name: postfix-config
+          configMap:
+            name: postfix-config
+        - name: postfix-run
+          emptyDir: {}
